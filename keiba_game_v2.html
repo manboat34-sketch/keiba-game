@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>競馬シミュレーター</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Bebas+Neue&display=swap');
+:root{--green:#1a6b2e;--gl:#2d9e47;--gold:#c8a84b;--gll:#f0d070;--dark:#0d1f12;--panel:#12291a;--panel2:#1c3824;--text:#e8f5ec;--text2:#8fbfa0;--red:#e03030;--blue:#3070e0;--white:#fff}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--dark);color:var(--text);font-family:'Noto Sans JP',sans-serif;min-height:100vh;overflow-x:hidden}
+.screen{display:none;min-height:100vh;flex-direction:column}
+.screen.active{display:flex}
+
+/* TITLE */
+#sc-title{align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#1a4a25 0%,#0d1f12 70%);position:relative;overflow:hidden}
+#sc-title::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent,transparent 60px,rgba(255,255,255,.02) 60px,rgba(255,255,255,.02) 61px),repeating-linear-gradient(0deg,transparent,transparent 60px,rgba(255,255,255,.02) 60px,rgba(255,255,255,.02) 61px)}
+.title-inner{text-align:center;position:relative;z-index:1}
+.title-main{font-family:'Bebas Neue',sans-serif;font-size:clamp(48px,12vw,120px);color:var(--gll);letter-spacing:.08em;text-shadow:0 0 40px rgba(200,168,75,.5);line-height:1}
+.title-sub{font-size:14px;color:var(--text2);letter-spacing:.3em;margin-top:8px;margin-bottom:48px}
+.horse-emoji{font-size:60px;display:block;margin-bottom:16px;animation:gallop .6s infinite alternate}
+@keyframes gallop{from{transform:translateY(0)}to{transform:translateY(-10px)}}
+.title-btns{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+
+/* BUTTONS */
+.btn{display:inline-block;background:var(--gold);color:var(--dark);border:none;padding:14px 40px;font-size:16px;font-weight:700;font-family:'Noto Sans JP',sans-serif;border-radius:4px;cursor:pointer;letter-spacing:.1em;transition:all .2s}
+.btn:hover{background:var(--gll);transform:translateY(-2px)}
+.btn:active{transform:translateY(0)}
+.btn-sm{padding:8px 20px;font-size:13px}
+.btn-ghost{background:transparent;border:1px solid var(--gold);color:var(--gold)}
+.btn-ghost:hover{background:rgba(200,168,75,.15)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{background:#ff4444}
+
+/* SELECT */
+#sc-select{padding:24px;background:var(--dark)}
+.screen-header{font-family:'Bebas Neue',sans-serif;font-size:32px;color:var(--gold);letter-spacing:.1em;margin-bottom:16px;border-bottom:1px solid var(--panel2);padding-bottom:12px}
+.horse-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;max-height:65vh;overflow-y:auto;padding-right:4px}
+.horse-card{background:var(--panel);border:1px solid var(--panel2);border-radius:6px;padding:12px;cursor:pointer;transition:all .2s}
+.horse-card:hover{border-color:var(--gold);background:var(--panel2)}
+.horse-card.selected{border-color:var(--gold);box-shadow:0 0 12px rgba(200,168,75,.3)}
+.horse-name{font-weight:700;font-size:14px;margin-bottom:6px}
+.horse-stats{font-size:11px;color:var(--text2);line-height:1.8}
+.stat-row{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.stat-bar-wrap{flex:1;background:var(--panel2);height:4px;border-radius:2px;overflow:hidden}
+.stat-bar{height:100%;background:var(--gl);border-radius:2px}
+.horse-rank-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:2px;margin-left:4px;font-weight:700}
+.rank-s{background:#8b0000;color:#ffd700}.rank-a{background:#1a3a8b;color:#aad4ff}.rank-b{background:#2a4a1a;color:#aaffaa}.rank-c{background:#3a3a1a;color:#ffffaa}.rank-d{background:#2a2a2a;color:#aaaaaa}
+
+/* RACE */
+#sc-race{background:var(--dark)}
+.race-header{background:var(--panel);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--panel2)}
+.race-name{font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--gold);letter-spacing:.08em}
+.race-info{font-size:11px;color:var(--text2)}
+
+/* TRACK */
+.track-wrap{position:relative;background:#1a5a28;overflow:hidden;border-bottom:2px solid var(--panel2)}
+.track-turf{position:absolute;inset:0;background:repeating-linear-gradient(to bottom,rgba(0,80,0,.3) 0px,rgba(0,80,0,.3) 1px,transparent 1px,transparent 28px)}
+.track-goal{position:absolute;top:0;bottom:0;width:4px;background:repeating-linear-gradient(to bottom,#fff 0px,#fff 6px,#e03030 6px,#e03030 12px)}
+.track-half{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,0,.3);pointer-events:none}
+.horse-lane{position:absolute;height:24px;display:flex;align-items:center;transition:left .28s ease-out, top .28s ease-out}
+.horse-icon{font-size:18px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));animation:run .25s infinite}
+@keyframes run{0%{transform:translateY(0)}25%{transform:translateY(-2px)}50%{transform:translateY(0)}75%{transform:translateY(2px)}}
+.horse-label{font-size:9px;font-weight:700;color:#fff;background:rgba(0,0,0,.65);padding:1px 4px;border-radius:2px;white-space:nowrap;margin-left:2px}
+.horse-lane.player .horse-label{background:rgba(180,100,0,.9)}
+.horse-lane.finished .horse-icon{opacity:.4;animation:none}
+
+/* STATUS */
+.status-area{display:grid;grid-template-columns:1fr 290px;gap:0;overflow:hidden}
+.log-area{padding:10px 14px;overflow-y:auto;max-height:240px;background:var(--dark)}
+.log-line{font-size:11px;color:var(--text2);line-height:1.7;padding:1px 0;border-bottom:1px solid rgba(255,255,255,.03)}
+.log-line.hl{color:var(--gll);font-weight:700}
+.log-line.pl{color:#7dd87f}
+.log-line.ev{color:#ff9944}
+
+/* ACTIONS */
+.action-panel{background:var(--panel);border-left:1px solid var(--panel2);padding:12px;display:flex;flex-direction:column;gap:7px;overflow-y:auto}
+.action-title{font-size:10px;color:var(--text2);letter-spacing:.15em;margin-bottom:2px}
+.action-btn{background:var(--panel2);border:1px solid rgba(255,255,255,.1);color:var(--text);padding:8px 10px;border-radius:4px;cursor:pointer;font-family:'Noto Sans JP',sans-serif;font-size:12px;font-weight:700;text-align:left;transition:all .15s;display:flex;justify-content:space-between;align-items:center;width:100%}
+.action-btn:hover:not(:disabled){border-color:var(--gold);background:rgba(200,168,75,.1)}
+.action-btn:disabled{opacity:.35;cursor:not-allowed}
+.action-btn .cost{font-size:9px;color:var(--text2)}
+.action-btn.fire{border-color:rgba(224,48,48,.4)}
+.action-btn.fire:hover:not(:disabled){border-color:var(--red);background:rgba(224,48,48,.1)}
+.action-btn.shikake-btn{border-color:rgba(255,150,0,.5)}
+.action-btn.shikake-btn:hover:not(:disabled){border-color:#ff9900;background:rgba(255,150,0,.12)}
+.player-stats{background:var(--panel2);border-radius:4px;padding:8px;font-size:11px;margin-bottom:2px}
+.si{display:flex;justify-content:space-between;margin-bottom:3px}
+.sl{color:var(--text2)}.sv{font-weight:700}
+.bar-wrap{width:100%;height:5px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden;margin-top:2px}
+.sp-fill{height:100%;background:linear-gradient(to right,#3070e0,#70b0ff);border-radius:3px;transition:width .3s}
+.st-fill{height:100%;background:linear-gradient(to right,#e03030,#ff7070);border-radius:3px;transition:width .3s}
+.burst-fill{height:100%;background:linear-gradient(to right,#ff9900,#ffcc44);border-radius:3px;transition:width .3s}
+
+/* RANKING ROW */
+.ranking-area{background:var(--panel);border-top:1px solid var(--panel2);padding:8px 16px;display:flex;gap:12px;overflow-x:auto;font-size:11px;min-height:36px}
+.rank-item{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.rank-num{font-family:'Bebas Neue',sans-serif;font-size:14px;color:var(--gold);width:18px}
+.rank-name{color:var(--text)}
+.rank-name.pr{color:#7dd87f;font-weight:700}
+.pace-badge{position:absolute;top:8px;right:14px;font-size:11px;font-weight:700;padding:3px 10px;border-radius:3px;letter-spacing:.1em}
+.pace-slow{background:#3070e0;color:#fff}.pace-mid{background:#30a050;color:#fff}.pace-high{background:#e03030;color:#fff}
+.season-bar{background:var(--panel);border-top:1px solid var(--panel2);padding:7px 20px;display:flex;gap:18px;font-size:11px;align-items:center;flex-wrap:wrap}
+.sbl{color:var(--text2)}.sbv{color:var(--gold);font-weight:700}
+.waiting-msg{text-align:center;color:var(--gold);font-weight:700;padding:8px;font-size:13px;animation:blink .8s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* RESULT */
+#sc-result{align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#1a3a20 0%,#0d1f12 70%);padding:30px 16px}
+.result-box{background:var(--panel);border:1px solid var(--gold);border-radius:8px;padding:24px 36px;text-align:center;max-width:520px;width:100%;box-shadow:0 0 40px rgba(200,168,75,.15)}
+.result-title{font-family:'Bebas Neue',sans-serif;font-size:30px;color:var(--gold);letter-spacing:.1em;margin-bottom:6px}
+.result-finish{font-size:40px;margin-bottom:10px}
+.result-rank{font-size:56px;font-weight:900;line-height:1;margin-bottom:6px}
+.r1{color:var(--gll);text-shadow:0 0 20px rgba(200,168,75,.5)}.r2{color:#c0d0e8}.r3{color:#d08060}.rn{color:var(--text2)}
+.result-name{font-size:18px;font-weight:700;margin-bottom:16px}
+.result-table{width:100%;font-size:12px;margin-bottom:16px;text-align:left}
+.result-table tr{border-bottom:1px solid var(--panel2)}
+.result-table td{padding:6px 4px}
+.season-info{background:var(--panel2);border-radius:4px;padding:10px 14px;margin-bottom:16px;font-size:12px;text-align:left}
+.sr{display:flex;justify-content:space-between;padding:3px 0}
+
+/* RECORDS */
+#sc-records{padding:24px;background:var(--dark)}
+.record-table{width:100%;border-collapse:collapse;font-size:12px}
+.record-table th{background:var(--panel2);color:var(--gold);padding:8px 10px;text-align:left;border-bottom:1px solid var(--panel)}
+.record-table td{padding:7px 10px;border-bottom:1px solid var(--panel2);color:var(--text)}
+.record-table tr:hover td{background:var(--panel)}
+.medal-1{color:#ffd700;font-weight:700}.medal-2{color:#c0c0c0;font-weight:700}.medal-3{color:#cd7f32;font-weight:700}
+.empty-record{text-align:center;color:var(--text2);padding:40px;font-size:14px}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--dark)}
+::-webkit-scrollbar-thumb{background:var(--panel2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- TITLE -->
+<div id="sc-title" class="screen active">
+  <div class="title-inner">
+    <span class="horse-emoji">🐎</span>
+    <div class="title-main">KEIBA</div>
+    <div class="title-sub">競馬シミュレーター / RACE SIMULATOR</div>
+    <div class="title-btns">
+      <button class="btn" onclick="showSelect()">ゲームスタート</button>
+      <button class="btn btn-ghost" onclick="showRecords()">📊 記録ランキング</button>
+    </div>
+  </div>
+</div>
+
+<!-- SELECT -->
+<div id="sc-select" class="screen">
+  <div class="screen-header">🐎 馬を選んでください（20頭）</div>
+  <div class="horse-grid" id="horse-grid"></div>
+  <div style="padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <button class="btn" id="start-btn" onclick="startRace()" disabled>レース出走！</button>
+    <span id="sel-hint" style="font-size:12px;color:var(--text2)">馬をクリックして選択</span>
+    <button class="btn btn-ghost btn-sm" onclick="showTitle()">← タイトル</button>
+  </div>
+</div>
+
+<!-- RACE -->
+<div id="sc-race" class="screen">
+  <div class="race-header">
+    <div>
+      <div class="race-name" id="race-title">レース名</div>
+      <div class="race-info" id="race-info">距離: ---</div>
+    </div>
+    <div style="font-size:11px;color:var(--text2)" id="turn-disp">Turn 1</div>
+  </div>
+  <div class="track-wrap" id="track-wrap">
+    <div class="track-turf"></div>
+    <div class="track-half" id="half-line" style="left:50%"></div>
+    <div class="track-goal" id="goal-line"></div>
+    <div id="pace-badge" class="pace-badge" style="display:none"></div>
+  </div>
+  <div class="ranking-area" id="ranking-area"></div>
+  <div class="status-area">
+    <div class="log-area" id="log-area"></div>
+    <div class="action-panel" id="action-panel">
+      <div class="action-title">⚡ 操作</div>
+      <div class="player-stats" id="player-stats"></div>
+      <button class="action-btn fire" onclick="pa(4,4.4,0)" id="b0">🔥 強く押す<span class="cost">ST-4.4</span></button>
+      <button class="action-btn" onclick="pa(3,3.2,0)" id="b1">💪 押す<span class="cost">ST-3.2</span></button>
+      <button class="action-btn" onclick="pa(2,2,0)" id="b2">🏇 馬なり<span class="cost">ST-2.0</span></button>
+      <button class="action-btn" onclick="pa(1,1.6,0.2)" id="b3">🌿 抑え<span class="cost">ST-1.6 溜+</span></button>
+      <button class="action-btn" onclick="pa(0,1.1,0.4)" id="b4">🛑 抑え込み<span class="cost">ST-1.1 溜++</span></button>
+      <button class="action-btn shikake-btn" onclick="pa(5,5,0,true)" id="b5">⚡ しかける！<span class="cost">溜め解放</span></button>
+    </div>
+  </div>
+  <div class="season-bar">
+    <span class="sbl">シーズン:</span><span class="sbv" id="sb-s">-</span>
+    <span class="sbl">総賞金:</span><span class="sbv" id="sb-p">0万円</span>
+    <span class="sbl">GⅠ:</span><span class="sbv" id="sb-g">0勝</span>
+    <span class="sbl">ペース:</span><span class="sbv" id="sb-pace">-</span>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="sc-result" class="screen">
+  <div class="result-box">
+    <div class="result-title" id="r-rname"></div>
+    <div class="result-finish" id="r-emoji"></div>
+    <div class="result-rank" id="r-rank"></div>
+    <div class="result-name" id="r-hname"></div>
+    <table class="result-table" id="r-table"></table>
+    <div class="season-info" id="r-season"></div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+      <button class="btn" onclick="nextRace()">次のレースへ →</button>
+      <button class="btn btn-ghost btn-sm" onclick="showRecords()">📊 記録</button>
+      <button class="btn btn-ghost btn-sm" onclick="showTitle()">タイトル</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECORDS -->
+<div id="sc-records" class="screen">
+  <div class="screen-header">📊 記録ランキング</div>
+  <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+    <button class="btn btn-sm" onclick="showRecordTab('career')" id="rtab-career">🏆 総合キャリア</button>
+    <button class="btn btn-ghost btn-sm" onclick="showRecordTab('race')" id="rtab-race">🏁 レース記録</button>
+    <button class="btn btn-ghost btn-sm" onclick="clearRecords()">🗑 記録を消す</button>
+    <button class="btn btn-ghost btn-sm" onclick="showTitle()" style="margin-left:auto">← タイトル</button>
+  </div>
+  <div id="record-content"></div>
+</div>
+
+<script>
+// ========== 100-HORSE POOL ==========
+const ALL_HORSES = [
+  // RANK S (最強クラス) - 10頭
+  {name:"シンボリルドルフ", sp:74.5,st:83.6,type:"先行",leap:"Ｂ",guts:"Ｓ",sta:"Ａ",grow:"持続１",rank:"S"},
+  {name:"テイエムオペラオー",sp:71.5,st:93.7,type:"自在", leap:"Ａ",guts:"Ｂ",sta:"Ｓ",grow:"持続２",rank:"S"},
+  {name:"ナリタブライアン",  sp:75.2,st:76.0,type:"差し", leap:"Ａ",guts:"Ａ",sta:"Ａ",grow:"持続１",rank:"S"},
+  {name:"エルコンドルパサー",sp:78.2,st:54.4,type:"先行",leap:"Ｂ",guts:"Ａ",sta:"Ｓ",grow:"普通１",rank:"S"},
+  {name:"グラスワンダー",   sp:77.5,st:55.3,type:"差し", leap:"Ｂ",guts:"Ａ",sta:"Ｓ",grow:"持続１",rank:"S"},
+  {name:"オグリキャップ",   sp:76.8,st:54.1,type:"差し", leap:"Ａ",guts:"Ｂ",sta:"Ａ",grow:"持続１",rank:"S"},
+  {name:"タイキシャトル",   sp:81.3,st:32.5,type:"差し", leap:"Ｂ",guts:"Ａ",sta:"Ａ",grow:"持続１",rank:"S"},
+  {name:"スペシャルウィーク",sp:73.9,st:77.4,type:"差し", leap:"Ａ",guts:"Ｂ",sta:"Ｓ",grow:"持続１",rank:"S"},
+  {name:"メジロマックイーン",sp:73.2,st:82.0,type:"先行",leap:"Ｂ",guts:"Ｂ",sta:"Ｓ",grow:"持続３",rank:"S"},
+  {name:"サイレンススズカ",  sp:77.6,st:48.3,type:"大逃",leap:"Ａ",guts:"Ｄ",sta:"Ａ",grow:"普通２",rank:"S"},
+  // RANK A (強豪) - 20頭
+  {name:"アグネスタキオン",  sp:74.7,st:65.8,type:"先行",leap:"Ｂ",guts:"Ｂ",sta:"Ｓ",grow:"早熟２",rank:"A"},
+  {name:"マーベラスサンデー",sp:73.0,st:71.0,type:"差し", leap:"Ａ",guts:"Ｃ",sta:"Ｓ",grow:"晩成１",rank:"A"},
+  {name:"サニーブライアン",  sp:72.1,st:66.3,type:"逃げ", leap:"Ｃ",guts:"Ａ",sta:"Ａ",grow:"早熟２",rank:"A"},
+  {name:"ハーツクライ",     sp:72.4,st:67.5,type:"追込", leap:"Ａ",guts:"Ｂ",sta:"Ｄ",grow:"普通３",rank:"A"},
+  {name:"ウォッカ",         sp:74.8,st:62.8,type:"追込", leap:"Ａ",guts:"Ｂ",sta:"Ａ",grow:"持続１",rank:"A"},
+  {name:"ダイワスカーレット",sp:74.4,st:58.0,type:"逃げ", leap:"Ｂ",guts:"Ｂ",sta:"Ｓ",grow:"持続１",rank:"A"},
+  {name:"ディープインパクト", sp:76.0,st:68.0,type:"追込", leap:"Ｓ",guts:"Ｂ",sta:"Ａ",grow:"普通１",rank:"A"},
+  {name:"キングカメハメハ",  sp:75.0,st:62.0,type:"先行",leap:"Ａ",guts:"Ａ",sta:"Ｂ",grow:"持続２",rank:"A"},
+  {name:"ライスシャワー",   sp:68.8,st:90.2,type:"先行",leap:"Ｂ",guts:"Ｂ",sta:"Ｃ",grow:"持続３",rank:"A"},
+  {name:"ミスターシービー",  sp:76.6,st:68.8,type:"追込", leap:"Ｓ",guts:"Ｂ",sta:"Ｄ",grow:"普通１",rank:"A"},
+  {name:"タマモクロス",     sp:72.7,st:77.8,type:"先行",leap:"Ａ",guts:"Ａ",sta:"Ｃ",grow:"普通２",rank:"A"},
+  {name:"シンボリクリスエス",sp:73.4,st:68.1,type:"差し", leap:"Ａ",guts:"Ａ",sta:"Ｄ",grow:"普通３",rank:"A"},
+  {name:"トウカイテイオー",  sp:76.6,st:58.4,type:"先行",leap:"Ａ",guts:"Ａ",sta:"Ｓ",grow:"持続２",rank:"A"},
+  {name:"マヤノトップガン",  sp:74.6,st:74.0,type:"自在", leap:"Ｂ",guts:"Ｓ",sta:"Ｂ",grow:"普通３",rank:"A"},
+  {name:"サクラローレル",   sp:75.0,st:72.5,type:"差し", leap:"Ａ",guts:"Ａ",sta:"Ａ",grow:"晩成１",rank:"A"},
+  {name:"セイウンスカイ",   sp:71.6,st:81.2,type:"逃げ", leap:"Ｂ",guts:"Ｃ",sta:"Ｂ",grow:"持続１",rank:"A"},
+  {name:"ジャングルポケット",sp:73.5,st:72.0,type:"差し", leap:"Ａ",guts:"Ａ",sta:"Ｃ",grow:"普通１",rank:"A"},
+  {name:"アイネスフウジン",  sp:73.9,st:67.0,type:"逃げ", leap:"Ｄ",guts:"Ａ",sta:"Ａ",grow:"早熟２",rank:"A"},
+  {name:"ダンスインザダーク",sp:72.8,st:70.5,type:"差し", leap:"Ａ",guts:"Ｂ",sta:"Ａ",grow:"早熟２",rank:"A"},
+  {name:"ミホノブルボン",   sp:75.8,st:63.2,type:"逃げ", leap:"Ｂ",guts:"Ｓ",sta:"Ａ",grow:"早熟２",rank:"A"},
+  // RANK B (中堅強豪) - 20頭
+  {name:"エアエミネム",     sp:70.1,st:65.7,type:"先行",leap:"Ｃ",guts:"Ｂ",sta:"Ａ",grow:"持続１",rank:"B"},
+  {name:"メジロパーマー",   sp:66.8,st:66.4,type:"逃げ", leap:"Ｃ",guts:"Ｃ",sta:"Ａ",grow:"早熟２",rank:"B"},
+  {name:"キングヘイロー",   sp:70.9,st:50.4,type:"先行",leap:"Ｂ",guts:"Ａ",sta:"Ａ",grow:"持続３",rank:"B"},
+  {name:"バブルガムフェロー",sp:76.1,st:53.8,type:"先行",leap:"Ａ",guts:"Ｄ",sta:"Ｓ",grow:"普通１",rank:"B"},
+  {name:"ナリタトップロード",sp:70.4,st:86.5,type:"差し", leap:"Ａ",guts:"Ｂ",sta:"Ｃ",grow:"持続２",rank:"B"},
+  {name:"テンポイント",     sp:71.8,st:76.5,type:"自在", leap:"Ｂ",guts:"Ｓ",sta:"Ａ",grow:"普通３",rank:"B"},
+  {name:"リンカーン",       sp:71.3,st:70.1,type:"差し", leap:"Ｂ",guts:"Ｄ",sta:"Ｂ",grow:"普通１",rank:"B"},
+  {name:"ダンツフレーム",   sp:71.0,st:74.2,type:"差し", leap:"Ｂ",guts:"Ｄ",sta:"Ａ",grow:"普通１",rank:"B"},
+  {name:"マチカネフクキタル",sp:70.7,st:75.1,type:"差し", leap:"Ａ",guts:"Ｂ",sta:"Ｃ",grow:"普通１",rank:"B"},
+  {name:"エアグルーヴ",     sp:73.4,st:57.5,type:"先行",leap:"Ａ",guts:"Ｂ",sta:"Ｓ",grow:"持続１",rank:"B"},
+  {name:"メジロドーベル",   sp:72.5,st:58.3,type:"差し", leap:"Ｂ",guts:"Ａ",sta:"Ａ",grow:"持続１",rank:"B"},
+  {name:"ヒシアマゾン",     sp:72.2,st:60.5,type:"追込", leap:"Ｓ",guts:"Ｃ",sta:"Ａ",grow:"持続１",rank:"B"},
+  {name:"レディパステル",   sp:71.0,st:60.3,type:"差し", leap:"Ｂ",guts:"Ｂ",sta:"Ａ",grow:"持続１",rank:"B"},
+  {name:"スティルインラヴ", sp:71.2,st:60.2,type:"差し", leap:"Ａ",guts:"Ａ",sta:"Ｄ",grow:"早熟２",rank:"B"},
+  {name:"ダンスパートナー", sp:70.7,st:65.5,type:"追込", leap:"Ａ",guts:"Ａ",sta:"Ｂ",grow:"持続１",rank:"B"},
+  {name:"タップダンスシチー",sp:69.9,st:75.5,type:"逃げ", leap:"Ｂ",guts:"Ａ",sta:"Ｄ",grow:"晩成３",rank:"B"},
+  {name:"ダイワメジャー",   sp:72.4,st:61.0,type:"先行",leap:"Ｂ",guts:"Ａ",sta:"Ｃ",grow:"持続３",rank:"B"},
+  {name:"メイショウドトウ", sp:72.2,st:73.1,type:"差し", leap:"Ａ",guts:"Ｂ",sta:"Ａ",grow:"普通３",rank:"B"},
+  {name:"サクラメガワンダー",sp:71.0,st:45.0,type:"先行",leap:"Ｂ",guts:"Ａ",sta:"Ｄ",grow:"持続３",rank:"B"},
+  {name:"スーパーホーネット",sp:71.6,st:34.4,type:"差し", leap:"Ｂ",guts:"Ｃ",sta:"Ｂ",grow:"持続３",rank:"B"},
+  // RANK C (中堅) - 25頭
+  {name:"ジェニュイン",     sp:72.5,st:54.6,type:"差し", leap:"Ｂ",guts:"Ａ",sta:"Ｂ",grow:"持続１",rank:"C"},
+  {name:"サッカーボーイ",   sp:73.3,st:56.2,type:"差し", leap:"Ａ",guts:"Ｄ",sta:"Ｄ",grow:"早熟１",rank:"C"},
+  {name:"マチカネキンノホシ",sp:66.8,st:72.5,type:"先行",leap:"Ｃ",guts:"Ｂ",sta:"Ａ",grow:"普通２",rank:"C"},
+  {name:"ナイスネイチャ",   sp:68.8,st:71.7,type:"差し", leap:"Ｃ",guts:"Ｂ",sta:"Ｓ",grow:"持続１",rank:"C"},
+  {name:"タマモハイウェイ",  sp:66.8,st:81.1,type:"先行",leap:"Ｃ",guts:"Ｂ",sta:"Ｃ",grow:"普通３",rank:"C"},
+  {name:"ドリームパスポート",sp:68.5,st:66.3,type:"差し", leap:"Ｂ",guts:"Ｂ",sta:"Ｂ",grow:"持続３",rank:"C"},
+  {name:"マウンテンストーン",sp:68.8,st:68.1,type:"先行",leap:"Ｂ",guts:"Ａ",sta:"Ｄ",grow:"普通１",rank:"C"},
+  {name:"ザッツザプレンティ",sp:66.1,st:78.5,type:"先行",leap:"Ｂ",guts:"Ｂ",sta:"Ｄ",grow:"普通１",rank:"C"},
+  {name:"レッツゴーターキン",sp:68.7,st:59.6,type:"追込", leap:"Ｃ",guts:"Ｂ",sta:"Ｂ",grow:"晩成１",rank:"C"},
+  {name:"タイキブリザード",  sp:73.4,st:58.1,type:"先行",leap:"Ｂ",guts:"Ａ",sta:"Ｂ",grow:"普通３",rank:"C"},
+  {name:"ポップロック",     sp:67.8,st:75.0,type:"逃げ", leap:"Ｃ",guts:"Ｃ",sta:"Ａ",grow:"晩成１",rank:"C"},
+  {name:"ハイアーゲーム",   sp:69.3,st:67.4,type:"差し", leap:"Ｂ",guts:"Ｂ",sta:"Ｄ",grow:"早熟２",rank:"C"},
+  {name:"エモシオン",       sp:69.7,st:68.0,type:"差し", leap:"Ｂ",guts:"Ｄ",sta:"Ｃ",grow:"早熟２",rank:"C"},
+  {name:"ロイヤルタッチ",   sp:71.6,st:61.2,type:"差し", leap:"Ｂ",guts:"Ｅ",sta:"Ａ",grow:"早熟２",rank:"C"},
+  {name:"フジヤマケンザン",  sp:67.8,st:67.8,type:"差し", leap:"Ｂ",guts:"Ｂ",sta:"Ｄ",grow:"持続２",rank:"C"},
+  {name:"ヒシミラクル",     sp:69.8,st:72.6,type:"追込", leap:"Ｂ",guts:"Ｂ",sta:"Ｄ",grow:"普通１",rank:"C"},
+  {name:"ラスカルスズカ",   sp:69.3,st:69.0,type:"差し", leap:"Ｂ",guts:"Ｂ",sta:"Ａ",grow:"普通１",rank:"C"},
+  {name:"ナムラコクオー",   sp:69.5,st:63.0,type:"差し", leap:"Ｂ",guts:"Ｂ",sta:"Ａ",grow:"早熟２",rank:"C"},
+  {name:"スプレッドヘッド", sp:66.5,st:69.0,type:"逃げ", leap:"Ｃ",guts:"Ｂ",sta:"Ｄ",grow:"普通３",rank:"C"},
+  {name:"ストラタジェム",   sp:67.9,st:70.8,type:"先行",leap:"Ｂ",guts:"Ｃ",sta:"Ｂ",grow:"持続２",rank:"C"},
+  {name:"マイネルブリッジ", sp:69.2,st:71.1,type:"先行",leap:"Ｂ",guts:"Ａ",sta:"Ｄ",grow:"持続１",rank:"C"},
+  {name:"ホワイトストーン", sp:68.4,st:73.1,type:"差し", leap:"Ｂ",guts:"Ｂ",sta:"Ａ",grow:"普通２",rank:"C"},
+  {name:"ダービーレグノ",   sp:66.8,st:67.5,type:"先行",leap:"Ｃ",guts:"Ｃ",sta:"Ａ",grow:"持続１",rank:"C"},
+  {name:"エルウェーウィン", sp:69.5,st:65.1,type:"差し", leap:"Ｃ",guts:"Ｂ",sta:"Ｂ",grow:"持続１",rank:"C"},
+  {name:"スズカマンボ",     sp:66.0,st:71.1,type:"自在", leap:"Ｃ",guts:"Ａ",sta:"Ｅ",grow:"早熟２",rank:"C"},
+  // RANK D (一般・弱め) - 25頭
+  {name:"アサマクラップ",   sp:65.9,st:62.7,type:"先行",leap:"Ｃ",guts:"Ａ",sta:"Ｂ",grow:"早熟２",rank:"D"},
+  {name:"ムーンライトタンゴ",sp:65.7,st:57.0,type:"先行",leap:"Ｃ",guts:"Ｂ",sta:"Ｄ",grow:"早熟２",rank:"D"},
+  {name:"タニノトリビュート",sp:67.5,st:54.1,type:"差し", leap:"Ｂ",guts:"Ｄ",sta:"Ｃ",grow:"早熟２",rank:"D"},
+  {name:"ダイタクリーヴァ", sp:71.2,st:52.3,type:"先行",leap:"Ｂ",guts:"Ｂ",sta:"Ａ",grow:"早熟２",rank:"D"},
+  {name:"ボーンキング",     sp:68.6,st:53.6,type:"差し", leap:"Ｃ",guts:"Ｂ",sta:"Ｂ",grow:"早熟１",rank:"D"},
+  {name:"シンコウカリド",   sp:68.7,st:57.2,type:"差し", leap:"Ｄ",guts:"Ａ",sta:"Ｃ",grow:"早熟１",rank:"D"},
+  {name:"クリスザブレイヴ", sp:71.4,st:48.0,type:"逃げ", leap:"Ｃ",guts:"Ｃ",sta:"Ａ",grow:"持続２",rank:"D"},
+  {name:"イシノサンデー",   sp:70.6,st:54.2,type:"差し", leap:"Ｂ",guts:"Ｂ",sta:"Ｂ",grow:"早熟２",rank:"D"},
+  {name:"ボールドエンペラー",sp:69.5,st:58.5,type:"追込", leap:"Ｂ",guts:"Ｃ",sta:"Ｄ",grow:"普通１",rank:"D"},
+  {name:"シンコウエドワード",sp:68.9,st:55.2,type:"差し", leap:"Ｂ",guts:"Ｂ",sta:"Ｃ",grow:"早熟１",rank:"D"},
+  {name:"モノポライザー",   sp:70.6,st:58.8,type:"追込", leap:"Ｂ",guts:"Ｄ",sta:"Ｃ",grow:"早熟２",rank:"D"},
+  {name:"ルゼル",           sp:68.8,st:55.6,type:"逃げ", leap:"Ｄ",guts:"Ｃ",sta:"Ａ",grow:"早熟１",rank:"D"},
+  {name:"フサイチリシャール",sp:71.1,st:41.0,type:"逃げ", leap:"Ｂ",guts:"Ｄ",sta:"Ａ",grow:"早熟１",rank:"D"},
+  {name:"ダイワオーシュウ", sp:66.7,st:81.7,type:"先行",leap:"Ｂ",guts:"Ｂ",sta:"Ｂ",grow:"普通１",rank:"D"},
+  {name:"エアエミネムＪｒ", sp:65.0,st:60.0,type:"先行",leap:"Ｃ",guts:"Ｃ",sta:"Ｂ",grow:"普通２",rank:"D"},
+  {name:"ルーキーランナー", sp:64.5,st:65.0,type:"差し", leap:"Ｃ",guts:"Ｃ",sta:"Ｃ",grow:"普通２",rank:"D"},
+  {name:"グリーンホープ",   sp:63.8,st:70.0,type:"追込", leap:"Ｄ",guts:"Ｂ",sta:"Ｂ",grow:"持続１",rank:"D"},
+  {name:"アマデウス",       sp:65.2,st:62.0,type:"逃げ", leap:"Ｃ",guts:"Ｄ",sta:"Ａ",grow:"早熟２",rank:"D"},
+  {name:"クラシックドリーム",sp:64.0,st:68.0,type:"先行",leap:"Ｄ",guts:"Ｃ",sta:"Ｃ",grow:"普通３",rank:"D"},
+  {name:"スターゲイザー",   sp:66.0,st:56.0,type:"差し", leap:"Ｃ",guts:"Ｃ",sta:"Ｄ",grow:"普通２",rank:"D"},
+  {name:"ウィンドチェイサー",sp:63.0,st:72.0,type:"追込", leap:"Ｄ",guts:"Ａ",sta:"Ｃ",grow:"持続２",rank:"D"},
+  {name:"サンライズキング", sp:65.5,st:58.0,type:"逃げ", leap:"Ｃ",guts:"Ｂ",sta:"Ｄ",grow:"早熟１",rank:"D"},
+  {name:"ブルーライトニング",sp:64.8,st:63.0,type:"差し", leap:"Ｄ",guts:"Ｂ",sta:"Ｂ",grow:"普通１",rank:"D"},
+  {name:"フォレストランナー",sp:62.5,st:74.0,type:"先行",leap:"Ｅ",guts:"Ｂ",sta:"Ａ",grow:"持続３",rank:"D"},
+  {name:"デビュタント",     sp:61.0,st:60.0,type:"先行",leap:"Ｄ",guts:"Ｄ",sta:"Ｃ",grow:"早熟１",rank:"D"},
+];
+
+// 20 player-selectable horses (strong ones spread across ranks)
+const SELECTABLE_INDICES = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,16,20,30,40,50];
+
+// Race schedule
+const RACES = [
+  {name:"新馬2歳 1600m",       dis:1600,grt:1, gi:false},
+  {name:"未勝利戦 1400m",       dis:1400,grt:1, gi:false},
+  {name:"500万下 1800m",        dis:1800,grt:2, gi:false},
+  {name:"きさらぎ賞(GⅢ) 2000m",dis:2000,grt:6, gi:false},
+  {name:"皐月賞(GⅠ) 2000m",    dis:2000,grt:12,gi:true},
+  {name:"日本ダービー(GⅠ) 2400m",dis:2400,grt:12,gi:true},
+  {name:"菊花賞(GⅠ) 3000m",    dis:3000,grt:12,gi:true},
+  {name:"有馬記念(GⅠ) 2500m",  dis:2500,grt:14,gi:true},
+  {name:"天皇賞春(GⅠ) 3200m",  dis:3200,grt:14,gi:true},
+  {name:"ジャパンカップ(GⅠ) 2400m",dis:2400,grt:13,gi:true},
+];
+const PRIZE_BASE = [0,500,740,1480,1820,1600,3200,3800,6300,2400,4100,6500,8900,25000,15000,8000];
+
+// ===== GAME STATE =====
+let G = {sel:null,season:0,prz:0,gw:0};
+let R = {}; // race state
+
+function showTitle(){showSc('sc-title')}
+function showSc(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active')}
+
+// ===== SELECT =====
+function showSelect(){
+  buildGrid();
+  showSc('sc-select');
+}
+const RANK_LABEL = {S:'rank-s',A:'rank-a',B:'rank-b',C:'rank-c',D:'rank-d'};
+function buildGrid(){
+  const g=document.getElementById('horse-grid');
+  g.innerHTML='';
+  SELECTABLE_INDICES.forEach((hi,pos)=>{
+    const h=ALL_HORSES[hi];
+    const spP=Math.round((h.sp-55)/30*100);
+    const stP=Math.round((h.st-20)/80*100);
+    const c=document.createElement('div');
+    c.className='horse-card';
+    c.innerHTML=`<div class="horse-name">🐎 ${h.name}<span class="horse-rank-badge ${RANK_LABEL[h.rank]||'rank-d'}">${h.rank}</span></div>
+    <div class="horse-stats">
+      <div class="stat-row"><span>SP</span><div class="stat-bar-wrap"><div class="stat-bar" style="width:${Math.max(4,spP)}%"></div></div><span>${h.sp.toFixed(1)}</span></div>
+      <div class="stat-row"><span>ST</span><div class="stat-bar-wrap"><div class="stat-bar" style="width:${Math.max(4,stP)}%;background:#e07030"></div></div><span>${h.st.toFixed(1)}</span></div>
+      <div class="stat-row"><span>脚質</span><span style="color:var(--text)">${h.type}</span></div>
+      <div class="stat-row"><span>瞬発</span><span>${h.leap}</span><span>根性</span><span>${h.guts}</span><span>安定</span><span>${h.sta}</span></div>
+    </div>`;
+    c.onclick=()=>{document.querySelectorAll('.horse-card').forEach(x=>x.classList.remove('selected'));c.classList.add('selected');G.sel=hi;document.getElementById('start-btn').disabled=false;document.getElementById('sel-hint').textContent='選択: '+h.name};
+    g.appendChild(c);
+  });
+}
+
+// ===== RACE SETUP =====
+function startRace(){
+  if(G.sel===null)return;
+  const rd=RACES[Math.min(G.season,RACES.length-1)];
+  const LANE_H=26;
+  const TRACK_H=LANE_H*10+20;
+  const tw=document.getElementById('track-wrap');
+  tw.style.height=TRACK_H+'px';
+
+  R={
+    dis:rd.dis,
+    disG:Math.round(rd.dis/100)*6,
+    grt:rd.grt,
+    isGI:rd.gi,
+    name:rd.name,
+    turn:0,
+    finishOrder:[],
+    paceChecked:false,
+    pace:null,
+    horses:[],
+    playerIdx:0,
+    laneH:LANE_H,
+    waiting:false,
+    shikakeActive:false,
+  };
+
+  // Build field: player + 9 random from pool
+  const pb=ALL_HORSES[G.sel];
+  let pool=ALL_HORSES.filter((_,i)=>i!==G.sel);
+  // Weight pool by race grade
+  pool=weightedPool(pool,rd.grt);
+  pool=shuffle(pool).slice(0,9);
+
+  const playerSlot=Math.floor(Math.random()*10);
+  let pi=0;
+  for(let i=0;i<10;i++){
+    if(i===playerSlot){R.horses.push(mkHorse(pb,true));}
+    else{R.horses.push(mkHorse(pool[pi++],false));}
+  }
+  R.playerIdx=playerSlot;
+
+  document.getElementById('race-title').textContent=R.name;
+  document.getElementById('race-info').textContent=`距離: ${R.dis}m | ${R.disG}マス | 10頭`;
+  document.getElementById('sb-s').textContent=`第${G.season+1}戦`;
+  document.getElementById('sb-p').textContent=G.prz+'万円';
+  document.getElementById('sb-g').textContent=G.gw+'勝';
+  document.getElementById('sb-pace').textContent='-';
+  document.getElementById('pace-badge').style.display='none';
+
+  showSc('sc-race');
+  renderTrack();
+}
+
+function weightedPool(pool,grt){
+  // Higher grade = more strong horses
+  if(grt>=12) return pool.filter(h=>['S','A','B'].includes(h.rank));
+  if(grt>=9)  return pool.filter(h=>['A','B','C'].includes(h.rank));
+  if(grt>=6)  return pool.filter(h=>['B','C','D'].includes(h.rank));
+  return pool.filter(h=>['C','D'].includes(h.rank));
+}
+
+const STA_ADJ={Ｓ:[2,-0.8],Ａ:[2.2,-1],Ｂ:[2.5,-1.5],Ｃ:[2.8,-2],Ｄ:[3.1,-2.3],Ｅ:[3.5,-2.7]};
+function mkHorse(base,isPlayer){
+  const ran=Math.floor(Math.random()*4);
+  const conds=['絶好調◎','好調○','並み△','不調×'];
+  const [b2,mt]=STA_ADJ[base.sta]||[2,-1];
+  let sp=base.sp+(b2+mt*ran);
+  return {
+    name:base.name,sp,st:base.st,maxSt:base.st,
+    type:base.type,leap:base.leap,guts:base.guts,sta:base.sta,
+    isPlayer,
+    x:0,lane:0, // lane = Y position (0=innermost)
+    shikake:-1,burst:0,finished:false,
+    condition:conds[ran],gutsUsed:false,noSta:false,
+    a:2,cstdown:2,steps:0,shikakeUsed:false,
+  };
+}
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+// ===== RENDER =====
+function renderTrack(){
+  const tw=document.getElementById('track-wrap');
+  tw.querySelectorAll('.horse-lane').forEach(e=>e.remove());
+
+  // Assign lanes (innermost=0, then 1,2...)
+  const laneAssign=shuffle([0,1,2,3,4,5,6,7,8,9]);
+  R.horses.forEach((h,i)=>{h.lane=laneAssign[i];});
+
+  R.horses.forEach((h,i)=>{
+    const el=document.createElement('div');
+    el.className='horse-lane'+(h.isPlayer?' player':'');
+    el.id='lane-'+i;
+    el.style.top=(h.lane*R.laneH+10)+'px';
+    el.style.left='0px';
+    el.innerHTML=`<span class="horse-icon">🐎</span><span class="horse-label">${h.name.substring(0,5)}</span>`;
+    tw.appendChild(el);
+  });
+
+  updateGoalLine();
+  updateTrackPos();
+  updateRanking();
+  updatePlayerStats();
+  setActions(true);
+  addLog('🏁 レーススタート！ '+R.name,'hl');
+  addLog(`距離: ${R.dis}m | グレード: ${R.isGI?'GⅠ':'一般'}`);
+  R.horses.forEach((h,i)=>addLog(`${i+1}番 ${h.name}(${h.type}) ${h.condition}`));
+}
+
+function updateGoalLine(){
+  const tw=document.getElementById('track-wrap');
+  const w=tw.clientWidth;
+  const gl=document.getElementById('goal-line');
+  gl.style.left=(w-20)+'px';
+  const hl=document.getElementById('half-line');
+  hl.style.left=((w-20)/2)+'px';
+}
+
+function xToPx(x){
+  const tw=document.getElementById('track-wrap');
+  const w=tw.clientWidth-30;
+  return Math.min(w-10,Math.round(x/R.disG*w));
+}
+
+function updateTrackPos(){
+  // Compute ranking order
+  const ranked=getRanked();
+  R.horses.forEach((h,i)=>{
+    const el=document.getElementById('lane-'+i);
+    if(!el)return;
+    // Move to innermost available lane based on rank
+    const rank=ranked.findIndex(r=>r.idx===i);
+    // Lane: inner lanes for leaders, outer for trailers
+    const targetLane=rank; // leader gets lane 0
+    h.lane=targetLane;
+    el.style.left=xToPx(h.x)+'px';
+    el.style.top=(h.lane*R.laneH+10)+'px';
+    if(h.finished)el.classList.add('finished');
+  });
+}
+
+function getRanked(){
+  return R.horses.map((h,i)=>({h,idx:i})).sort((a,b)=>b.h.x-a.h.x);
+}
+
+function updateRanking(){
+  const ranked=getRanked();
+  document.getElementById('ranking-area').innerHTML=ranked.map((r,pos)=>{
+    const cls=r.h.isPlayer?'pr':'';
+    return `<div class="rank-item"><span class="rank-num">${pos+1}</span><span class="rank-name ${cls}">${r.h.name}</span></div>`;
+  }).join('');
+}
+
+function updatePlayerStats(){
+  const p=R.horses[R.playerIdx];
+  const ranked=getRanked();
+  const pos=ranked.findIndex(r=>r.idx===R.playerIdx)+1;
+  const stP=Math.max(0,Math.round(p.st/p.maxSt*100));
+  const spP=Math.max(0,Math.min(100,Math.round((p.sp-40)/45*100)));
+  const burstP=Math.min(100,Math.round(p.burst/5*100));
+  document.getElementById('player-stats').innerHTML=`
+    <div class="si"><span class="sl">馬名</span><span class="sv" style="color:var(--gold)">${p.name}</span></div>
+    <div class="si"><span class="sl">順位</span><span class="sv">${pos}番手</span></div>
+    <div class="si"><span class="sl">脚質</span><span class="sv">${p.type}</span></div>
+    <div class="si"><span class="sl">SP</span><span class="sv">${p.sp.toFixed(1)}</span></div>
+    <div class="bar-wrap"><div class="sp-fill" style="width:${spP}%"></div></div>
+    <div class="si" style="margin-top:5px"><span class="sl">ST</span><span class="sv" style="color:${stP<25?'var(--red)':stP<50?'#ff9944':'var(--text)'}">${p.st.toFixed(1)}</span></div>
+    <div class="bar-wrap"><div class="st-fill" style="width:${stP}%"></div></div>
+    <div class="si" style="margin-top:5px"><span class="sl">溜め</span><span class="sv" style="color:#ffcc44">${p.burst.toFixed(1)}</span></div>
+    <div class="bar-wrap"><div class="burst-fill" style="width:${burstP}%"></div></div>
+    <div class="si" style="margin-top:5px"><span class="sl">しかけ</span><span class="sv">${p.shikakeUsed?'済み':p.shikake>=0?'仕掛中':'未'}</span></div>`;
+}
+
+function addLog(msg,cls){
+  const a=document.getElementById('log-area');
+  const d=document.createElement('div');
+  d.className='log-line'+(cls?' '+cls:'');
+  d.textContent=msg;
+  a.appendChild(d);
+  a.scrollTop=a.scrollHeight;
+}
+
+function setActions(on){
+  for(let i=0;i<=5;i++){const b=document.getElementById('b'+i);if(b)b.disabled=!on;}
+}
+
+// ===== PLAYER ACTION =====
+function pa(a,cstdown,burstAdd,isShikake){
+  if(R.waiting)return;
+  const p=R.horses[R.playerIdx];
+  if(p.finished||p.noSta)return;
+  if(isShikake&&p.shikakeUsed){addLog('すでに仕掛けました！','ev');return;}
+  if(isShikake&&p.burst<0.5){addLog('溜めが足りません（抑えて溜めを貯めてください）','ev');return;}
+
+  p.a=a;
+  p.cstdown=cstdown;
+  if(burstAdd)p.burst+=burstAdd;
+
+  if(isShikake){
+    p.shikake=0;
+    p.shikakeUsed=true;
+    addLog('⚡ しかける！ 溜め解放 burst='+p.burst.toFixed(1),'ev');
+  }
+
+  setActions(false);
+  R.waiting=true;
+  const ap=document.getElementById('action-panel');
+  let wm=ap.querySelector('.waiting-msg');
+  if(!wm){wm=document.createElement('div');wm.className='waiting-msg';ap.appendChild(wm);}
+  wm.textContent='COM思考中...';
+
+  setTimeout(()=>doTurn(),180);
+}
+
+// ===== TURN ENGINE =====
+const LEAP_DIV={Ｓ:20,Ａ:23,Ｂ:26,Ｃ:29,Ｄ:32,Ｅ:35};
+const GUTS_ST={Ｓ:5,Ａ:3,Ｂ:2,Ｃ:1,Ｄ:-1,Ｅ:-3};
+const GUTS_SP={Ｓ:3,Ａ:2,Ｂ:1,Ｃ:0,Ｄ:-1,Ｅ:-3};
+
+function doTurn(){
+  R.turn++;
+  document.getElementById('turn-disp').textContent='Turn '+R.turn;
+
+  const ranked=getRanked();
+  const leader=ranked[0].h;
+
+  // Move each horse
+  R.horses.forEach((h,i)=>{
+    if(h.finished)return;
+    if(h.st<=0){h.noSta=true;h.x+=2;h.st=0;return;}
+
+    let a=h.isPlayer?h.a:comA(h,ranked);
+    if(!h.isPlayer)h.a=a;
+
+    let steps=Math.floor(h.sp/8)+a-2;
+
+    // Shikake burst
+    let stepup=0;
+    if(h.shikake>=0&&h.shikake<=1&&h.st>2){
+      const restst=h.st;
+      const div=LEAP_DIV[h.leap]||26;
+      stepup=Math.floor((h.sp*0.2+restst*1.8)/div+h.burst/(h.shikake+1));
+      if(h.x<R.disG/2) h.st-=5;
+      else h.st-=(restst/2+1);
+      h.burst=0;
+    }
+    steps+=stepup;
+    h.steps=steps;
+    h.x+=steps;
+
+    let stDown=h.isPlayer?h.cstdown:comStDown(a);
+    h.st=Math.round((h.st-stDown)*10)/10;
+
+    // Shikake trigger for COM
+    if(!h.isPlayer){
+      const skDis={大逃:R.disG-17,逃げ:R.disG-20,先行:R.disG-24,差し:R.disG-25,追込:R.disG-30,自在:R.disG-30};
+      const sk=skDis[h.type]||(R.disG-24);
+      if(h.x>sk&&h.shikake<0&&!h.shikakeUsed){
+        h.shikake=0;h.shikakeUsed=true;
+      }
+      if(h.shikake>=0)h.shikake++;
+    } else {
+      if(h.shikake>=0)h.shikake++;
+    }
+
+    h.sp-=1;
+  });
+
+  // Finish check
+  R.horses.forEach((h,i)=>{
+    if(!h.finished&&h.x>=R.disG){h.finished=true;h.finishTurn=R.turn;R.finishOrder.push(i);}
+  });
+
+  // Pace check
+  if(!R.paceChecked&&leader.x>R.disG/2)doPace();
+
+  // Final stretch events
+  if(leader.x>R.disG-25)doGuts();
+
+  // Log
+  const nr=getRanked();
+  if(R.turn%2===0||leader.x>R.disG-15){
+    addLog(`📍 ${nr[0].h.name} | ${nr[1].h.name} | ${nr[2].h.name}`);
+  }
+  const pp=R.horses[R.playerIdx];
+  addLog(`  あなた: ${nr.findIndex(r=>r.idx===R.playerIdx)+1}番手 ST:${pp.st.toFixed(1)} 溜:${pp.burst.toFixed(1)}`,'pl');
+
+  updateTrackPos();
+  updateRanking();
+  updatePlayerStats();
+
+  const allDone=R.horses.every(h=>h.finished||h.noSta||h.x>=R.disG);
+  const pDone=R.horses[R.playerIdx].x>=R.disG||R.horses[R.playerIdx].noSta;
+
+  if(allDone||pDone){
+    R.horses.forEach((h,i)=>{if(!h.finished){h.finished=true;R.finishOrder.push(i);}});
+    setTimeout(()=>showResult(),500);
+    return;
+  }
+
+  R.waiting=false;
+  const wm=document.getElementById('action-panel').querySelector('.waiting-msg');
+  if(wm)wm.remove();
+  setActions(true);
+}
+
+function comA(h,ranked){
+  const x=h.x;const dis=R.disG;
+  const myRank=ranked.findIndex(r=>r.h===h);
+  const lead=ranked[0]?.h.x||0;
+  switch(h.type){
+    case '大逃': return x<dis/3?4:(x>dis-17&&h.st>10?3:2);
+    case '逃げ':
+      if(x<dis/4)return 3;
+      if(dis-x<28)return h.st>20?4:(h.st>15?3:2);
+      return myRank<=2?(myRank===0&&x-ranked[1]?.h.x>3?1:2):3;
+    case '先行':
+      if(x<dis-36)return myRank===0?(x-(ranked[1]?.h.x||0)>2?1:2):(myRank<5?2:3);
+      return h.st>20?4:(h.st>15?3:2);
+    case '差し':
+      if(x<dis*0.5)return myRank>=8?3:(myRank<=2?1:2);
+      if(dis-x<38)return h.st>20?4:(h.st>15?3:2);
+      return myRank>=5?3:2;
+    case '追込':
+      if(x<dis*0.4)return myRank>=8?2:1;
+      if(dis-x<42)return h.st>20?4:(h.st>15?3:2);
+      return myRank>=6?2:1;
+    case '自在':
+      if(x<dis-30)return myRank>=7?3:(myRank>=3?2:1);
+      return h.st>20?4:(h.st>15?3:2);
+    default: return 2;
+  }
+}
+function comStDown(a){return{4:4.4,3:3.2,2:2.0,1:1.6,0:1.1}[a]||2;}
+
+function doPace(){
+  R.paceChecked=true;
+  const ranked=getRanked();
+  const spread=ranked[0].h.x-(ranked[9]?.h.x||0);
+  const model=(R.dis/14)+3;
+  let pace,badgeCls,logMsg;
+  if(spread<model){
+    pace='SLOW';badgeCls='pace-slow';logMsg='⏱ PACE ▽SLOW — スローペース';
+    R.horses.forEach(h=>{h.sp-=0.2;h.st-=0.2;});
+  } else if(spread<=model+3){
+    pace='MIDDLE';badgeCls='pace-mid';logMsg='⏱ PACE ◇MIDDLE — ミドルペース';
+    R.horses.forEach(h=>{if(h.type!=='大逃'){h.sp-=0.3;h.st-=0.3;}});
+  } else {
+    pace='HIGH';badgeCls='pace-high';logMsg='⏱ PACE △HIGH — ハイペース！消耗戦！';
+    R.horses.forEach(h=>{if(h.type!=='大逃'){h.sp-=0.45;h.st-=0.5;}else{h.sp-=0.2;h.st-=0.2;}});
+  }
+  R.pace=pace;
+  addLog(logMsg,'hl');
+  const pb=document.getElementById('pace-badge');
+  pb.textContent='PACE '+pace;pb.className='pace-badge '+badgeCls;pb.style.display='block';
+  document.getElementById('sb-pace').textContent=pace;
+}
+
+function doGuts(){
+  const ranked=getRanked();
+  const d0=ranked[0]?.h.x||0,d1=ranked[1]?.h.x||0;
+  if(d0-d1<=1){
+    addLog('🔥 大接戦！根性勝負！','hl');
+    R.horses.forEach((h,i)=>{
+      if(!h.gutsUsed&&ranked.findIndex(r=>r.h===h)<6){
+        h.gutsUsed=true;
+        h.st+=GUTS_ST[h.guts]||1;h.sp+=GUTS_SP[h.guts]||0;
+      }
+    });
+  } else if(d0-d1>=5){
+    addLog('🏇 '+ranked[0].h.name+' 独走！','hl');
+  } else {
+    addLog('⚡ '+ranked[0].h.name+'と'+ranked[1].h.name+' 一騎打ち！','hl');
+  }
+}
+
+// ===== RESULT =====
+function showResult(){
+  const fo=R.finishOrder;
+  const pPos=fo.indexOf(R.playerIdx)+1||fo.length;
+  const grt=R.grt;
+  let base=PRIZE_BASE[grt]||500;
+  let prize=pPos===1?base:pPos===2?Math.floor(base*0.4):pPos===3?Math.floor(base*0.25):pPos===4?Math.floor(base*0.15):pPos===5?Math.floor(base*0.1):0;
+  G.prz+=prize;
+  if(pPos===1&&R.isGI)G.gw++;
+
+  const rc=pPos===1?'r1':pPos===2?'r2':pPos===3?'r3':'rn';
+  const em=pPos===1?'🏆':pPos<=3?'🎖️':pPos<=5?'👏':'😓';
+  document.getElementById('r-rname').textContent=R.name;
+  document.getElementById('r-emoji').textContent=em;
+  document.getElementById('r-rank').innerHTML=`<span class="${rc}">${pPos}着</span>`;
+  document.getElementById('r-hname').textContent=R.horses[R.playerIdx].name;
+
+  const medals=['🥇','🥈','🥉','4着','5着'];
+  document.getElementById('r-table').innerHTML=fo.slice(0,5).map((hi,pos)=>{
+    const h=R.horses[hi];const me=hi===R.playerIdx;
+    return `<tr style="${me?'color:var(--gold)':''}"><td>${medals[pos]}</td><td>${h.name}</td><td style="color:var(--text2)">${h.type}</td><td style="color:var(--text2)">ST残:${h.st.toFixed(1)}</td></tr>`;
+  }).join('');
+
+  document.getElementById('r-season').innerHTML=`
+    <div class="sr"><span style="color:var(--text2)">レース</span><span>${R.name}</span></div>
+    <div class="sr"><span style="color:var(--text2)">着順</span><span style="color:var(--gold);font-weight:700">${pPos}着</span></div>
+    <div class="sr"><span style="color:var(--text2)">獲得賞金</span><span>+${prize}万円</span></div>
+    <div class="sr"><span style="color:var(--text2)">総賞金</span><span style="font-weight:700">${G.prz}万円</span></div>
+    <div class="sr"><span style="color:var(--text2)">GⅠ勝利</span><span>${G.gw}勝</span></div>`;
+
+  saveRecord(pPos,prize);
+  showSc('sc-result');
+}
+
+function nextRace(){
+  G.season++;
+  if(G.season>=RACES.length){
+    alert(`シーズン終了！\n総賞金: ${G.prz}万円\nGⅠ勝利: ${G.gw}勝\nお疲れさまでした！🏆`);
+    G={sel:null,season:0,prz:0,gw:0};showTitle();return;
+  }
+  startRace();
+}
+
+// ===== RECORDS =====
+function getRecords(){try{return JSON.parse(localStorage.getItem('keiba_records')||'[]')}catch{return[]}}
+function saveRecord(pos,prize){
+  const recs=getRecords();
+  recs.push({
+    date:new Date().toLocaleDateString('ja'),
+    horse:R.horses[R.playerIdx].name,
+    race:R.name,
+    pos,prize,
+    prz:G.prz,gw:G.gw,
+    season:G.season+1,
+  });
+  recs.sort((a,b)=>b.prz-a.prz);
+  localStorage.setItem('keiba_records',JSON.stringify(recs.slice(0,50)));
+}
+function clearRecords(){if(confirm('記録をすべて消しますか？')){localStorage.removeItem('keiba_records');showRecords();}}
+
+let recordTab='career';
+function showRecords(){showSc('sc-records');showRecordTab(recordTab);}
+function showRecordTab(tab){
+  recordTab=tab;
+  ['career','race'].forEach(t=>{
+    const b=document.getElementById('rtab-'+t);
+    if(!b)return;
+    b.className=t===tab?'btn btn-sm':'btn btn-ghost btn-sm';
+  });
+  const recs=getRecords();
+  const el=document.getElementById('record-content');
+  if(!recs.length){el.innerHTML='<div class="empty-record">記録がありません。<br>レースをプレイして記録を作ろう！🏇</div>';return;}
+  if(tab==='career'){
+    // Aggregate by horse
+    const map={};
+    recs.forEach(r=>{
+      if(!map[r.horse])map[r.horse]={horse:r.horse,races:0,wins:0,top3:0,prz:0,maxPrz:0};
+      map[r.horse].races++;
+      if(r.pos===1)map[r.horse].wins++;
+      if(r.pos<=3)map[r.horse].top3++;
+      map[r.horse].prz+=r.prize;
+      map[r.horse].maxPrz=Math.max(map[r.horse].maxPrz,r.prz);
+    });
+    const sorted=Object.values(map).sort((a,b)=>b.maxPrz-a.maxPrz);
+    el.innerHTML=`<table class="record-table"><thead><tr><th>順</th><th>馬名</th><th>最高賞金</th><th>1着</th><th>連対</th><th>出走</th></tr></thead><tbody>
+    ${sorted.map((r,i)=>`<tr>
+      <td class="${i===0?'medal-1':i===1?'medal-2':i===2?'medal-3':''}">${i+1}</td>
+      <td>${r.horse}</td>
+      <td style="color:var(--gold);font-weight:700">${r.maxPrz}万</td>
+      <td>${r.wins}勝</td>
+      <td>${r.top3}回</td>
+      <td>${r.races}回</td>
+    </tr>`).join('')}
+    </tbody></table>`;
+  } else {
+    // Race records sorted by prize
+    const sorted=[...recs].sort((a,b)=>b.prize-a.prize);
+    el.innerHTML=`<table class="record-table"><thead><tr><th>順</th><th>日付</th><th>馬名</th><th>レース</th><th>着順</th><th>賞金</th></tr></thead><tbody>
+    ${sorted.slice(0,30).map((r,i)=>{
+      const pc=r.pos===1?'medal-1':r.pos===2?'medal-2':r.pos===3?'medal-3':'';
+      return `<tr>
+        <td>${i+1}</td>
+        <td style="color:var(--text2)">${r.date}</td>
+        <td>${r.horse}</td>
+        <td style="color:var(--text2);font-size:10px">${r.race}</td>
+        <td class="${pc}">${r.pos}着</td>
+        <td style="color:var(--gold)">${r.prize}万</td>
+      </tr>`;
+    }).join('')}
+    </tbody></table>`;
+  }
+}
+</script>
+</body>
+</html>
+HTMLEOF
